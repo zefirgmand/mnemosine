@@ -66,9 +66,9 @@
           <span>Biblioteca</span>
           <span class="nav-badge cyan-badge" id="nav-atoms-badge">0</span>
         </button>
-        <button class="nav-item" data-view="mapa">
-          <span class="nav-icon" aria-hidden="true">❖</span>
-          <span>Mapa</span>
+        <button class="nav-item" data-view="sonar">
+          <span class="nav-icon" aria-hidden="true">⌖</span>
+          <span>Sónar</span>
         </button>
         <button class="nav-item" data-view="entrada">
           <span class="nav-icon" aria-hidden="true">＋</span>
@@ -407,63 +407,30 @@
         </div>
       </section>
 
-      <!-- ==================== VISTA 4: MAPA DE CONOCIMIENTO ==================== -->
-      <section class="view" id="view-mapa">
+      <!-- ==================== VISTA 4: SÓNAR DE TIEMPO (5 ASIGNATURAS) ==================== -->
+      <section class="view" id="view-sonar">
         <header class="view-header">
           <div>
-            <h1>Mapa de Conocimiento</h1>
-            <p class="subtitle">Dependencias de izquierda a derecha (Bases → Derivadas) · filtra por Tema para máxima claridad</p>
+            <h1>Sónar</h1>
+            <p class="subtitle">Tiempo real acumulado en Mnemosine por asignatura (porcentaje relativo y tiempo total)</p>
           </div>
           <div class="header-actions">
-            <select class="select-input" id="map-subject-filter" style="width:auto">
-              <option value="">Todas las asignaturas</option>
-            </select>
-            <select class="select-input" id="map-tema-filter" style="width:auto">
-              <option value="">Todos los temas</option>
-            </select>
-            <div class="segmented" role="group" aria-label="Modo de mapa">
-              <button class="seg-btn active" data-map-mode="grafo">Grafo</button>
-              <button class="seg-btn" data-map-mode="lista">Lista</button>
-            </div>
-            <button class="pill-btn subtle" id="btn-filter-leeches">Sanguijuelas</button>
-            <button class="pill-btn subtle" id="btn-map-help" title="Explicación breve del mapa">? Cómo leer</button>
+            <span class="mono-tag" id="sonar-total-badge">Total: 0m</span>
           </div>
         </header>
 
-        <div class="glass-card map-help-box hidden" id="map-help-box">
-          <div>
-            <strong>¿En base a qué está construido este mapa?</strong><br>
-            • <strong>Flechas (izquierda → derecha):</strong> unen fórmulas o conceptos <em>base</em> (prerrequisitos) con las fórmulas <em>derivadas</em> que los usan (motor FIRe).<br>
-            • <strong>Color del anillo:</strong> indica la solidez real de ese átomo en tu memoria hoy según FSRS (<em>Aguamarina</em> = sólido, <em>Índigo</em> = en consolidación/nuevo, <em>Coral</em> = urgente o sanguijuela).
-          </div>
-          <button type="button" class="pill-btn subtle" id="btn-close-map-help">✕</button>
-        </div>
-
-        <div class="map-workspace" id="map-graph-wrap">
-          <div class="glass-card sonar-canvas-card">
-            <svg id="sonar-svg" viewBox="0 0 820 460" preserveAspectRatio="xMidYMid meet"></svg>
-            <div class="sonar-legend">
-              <span class="mono" style="color:var(--cyan)">Bases (izq.) → Derivadas (der.)</span>
-              <span><i class="dot aqua"></i> Sólido</span>
-              <span><i class="dot indigo"></i> En consolidación</span>
-              <span><i class="dot coral"></i> Urgente / Sanguijuela</span>
-            </div>
+        <div class="sonar-layout">
+          <div class="glass-card sonar-radar-card">
+            <svg id="sonar-pentagon-svg" viewBox="0 0 420 400" preserveAspectRatio="xMidYMid meet"></svg>
           </div>
 
-          <aside class="glass-card inspector-card" id="node-inspector">
-            <div class="inspector-empty">
-              <span class="muted-label">Inspector técnico</span>
-              <p>Selecciona un nodo en el grafo sonar para ver su fórmula, estabilidad FSRS, dependencias y trampas.</p>
+          <aside class="glass-card sonar-breakdown-card">
+            <div class="form-head" style="margin-bottom:6px">
+              <h2>Desglose en Mnemosine</h2>
+              <span class="muted-label" id="sonar-reps-badge">0 repasos</span>
             </div>
+            <div class="sonar-breakdown-list" id="sonar-breakdown-list"></div>
           </aside>
-        </div>
-
-        <div class="glass-card list-view hidden" id="map-list-wrap">
-          <div class="list-toolbar">
-            <input type="search" class="text-input" id="list-search" placeholder="Buscar por título, fórmula, símbolo o tema..." />
-            <button class="pill-btn subtle" id="btn-clear-examples">Limpiar ejemplos iniciales</button>
-          </div>
-          <div class="atoms-table" id="atoms-list-container"></div>
         </div>
       </section>
 

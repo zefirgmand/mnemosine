@@ -1822,17 +1822,15 @@ kbd {
   }
 
   .sidebar .brand,
-  .sidebar .sidebar-footer,
-  .nav-item[data-view="mapa"],
-  #view-mapa {
+  .sidebar .sidebar-footer {
     display: none !important;
   }
 
   .nav-list {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     width: 100%;
-    gap: 4px;
+    gap: 2px;
   }
 
   .nav-item {
@@ -1842,24 +1840,19 @@ kbd {
     gap: 2px;
     min-height: 48px;
     padding: 6px 2px;
-    font-size: 11px;
+    font-size: 10px;
     border-radius: 10px;
     position: relative;
     min-width: 0;
   }
 
-  .nav-icon {
-    font-size: 17px;
-    line-height: 1;
-  }
-
   .nav-badge {
     position: absolute;
     top: 3px;
-    right: 12px;
-    font-size: 9.5px;
-    padding: 1px 5px;
-    min-width: 16px;
+    right: 6px;
+    font-size: 9px;
+    padding: 1px 4px;
+    min-width: 15px;
     text-align: center;
   }
 
@@ -2296,4 +2289,108 @@ kbd {
 .sync-backup-row {
   padding-top: 12px;
   border-top: 1px solid var(--border);
+}
+
+/* ==================== VISTA 4: SÓNAR PENTAGONAL (HÍBRIDO A+B+C) ==================== */
+@keyframes sonarSweep {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.sonar-sweep-arm {
+  transform-origin: 210px 200px;
+  animation: sonarSweep 9s linear infinite;
+}
+
+.sonar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.sonar-radar-card {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(34, 211, 238, 0.08), transparent 72%), var(--surface);
+}
+
+#sonar-pentagon-svg {
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  display: block;
+}
+
+.sonar-breakdown-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sonar-breakdown-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sonar-subj-row {
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: rgba(5, 12, 22, 0.62);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sonar-subj-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sonar-subj-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13.5px;
+  min-width: 0;
+}
+
+.sonar-subj-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.sonar-subj-metrics {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-soft);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 960px) {
+  .sonar-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .sonar-radar-card {
+    padding: 8px 6px;
+  }
+  .sonar-breakdown-card {
+    padding: 14px;
+  }
 }

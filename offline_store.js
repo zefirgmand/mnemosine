@@ -45,6 +45,7 @@
       imported_suggestions: [],
       retention_trend: [82, 84, 83, 86, 87, 88],
       deleted_ids: {},
+      study_time_ms_by_subject: {},
       exams_cache: [],
       exams_cache_updated_at: null,
       updated_at: fsrs().nowIso(),
@@ -362,7 +363,85 @@
       offline_mode: true,
       subjects: subjectsList,
       recommendation: computeRecommendation(enriched),
+      sonar: buildSonarStats(atoms, state),
     };
+  }
+
+  const SONAR_SUBJECTS = [
+    ["Hidrostática y Estabilidad", "Hidrostática", "#22D3EE"],
+    ["Potencia Fluida", "Pot. Fluida", "#2DD4BF"],
+    ["Calidad", "Calidad", "#60A5FA"],
+    ["Transmisión del Calor", "Transm. Calor", "#818CF8"],
+    ["Cálculo de Estructuras", "Estructuras", "#38BDF8"],
+  ];
+
+  function canonicalSonarSubject(raw) {
+    const low = String(raw || "").trim().toLowerCase();
+    if (low.includes("hidrost") || low.includes("estabilidad")) return "Hidrostática y Estabilidad";
+    if (low.includes("potencia") || low.includes("fluida") || low.includes("fluido")) return "Potencia Fluida";
+    if (low.includes("calidad")) return "Calidad";
+    if (low.includes("calor") || low.includes("transmis")) return "Transmisión del Calor";
+    if (low.includes("estructura")) return "Cálculo de Estructuras";
+    return null;
+  }
+
+  function buildSonarStats(atoms, state) {
+    const histMs = {};
+    const atomsTotal = {};
+    const atomsReviewed = {};
+    const repsTotal = {};
+    for (const [name] of SONAR_SUBJECTS) {
+      histMs[name] = 0;
+      atomsTotal[name] = 0;
+      atomsReviewed[name] = 0;
+      repsTotal[name] = 0;
+    }
+
+    for (const a of atoms || []) {
+      const canon = canonicalSonarSubject(a.asignatura);
+      if (!canon) continue;
+      atomsTotal[canon] += 1;
+      const mem = a.memory || {};
+      const reps = Number(mem.reps || 0);
+      repsTotal[canon] += reps;
+      if (reps > 0) atomsReviewed[canon] += 1;
+      for (const h of mem.history || []) {
+        if (h && typeof h === "object") {
+          const ms = Math.min(Math.max(0, Number(h.response_ms || 0)), 120000);
+          histMs[canon] += ms;
+        }
+      }
+    }
+
+    const stored = (state && state.study_time_ms_by_subject) || {};
+    const effective = {};
+    let totalMs = 0;
+    for (const [name] of SONAR_SUBJECTS) {
+      const ms = Math.max(Number(stored[name] || 0), histMs[name]);
+      effective[name] = ms;
+      totalMs += ms;
+    }
+
+    const items = SONAR_SUBJECTS.map(([name, label, color]) => {
+      const ms = effective[name];
+      const timePct = totalMs > 0 ? Math.round((ms / totalMs) * 100) : 0;
+      const atTot = atomsTotal[name];
+      const atRev = atomsReviewed[name];
+      const covPct = atTot > 0 ? Math.round((atRev / atTot) * 100) : 0;
+      return {
+        asignatura: name,
+        label,
+        color,
+        study_ms: ms,
+        time_pct: timePct,
+        atoms_total: atTot,
+        atoms_reviewed: atRev,
+        coverage_pct: covPct,
+        reps: repsTotal[name],
+      };
+    });
+
+    return { total_ms: totalMs, subjects: items };
   }
 
   function buildSessionQueue(payload) {
@@ -608,6 +687,15 @@
     );
     mergedState.deleted_ids = deletedIds;
 
+    const studyTime = {};
+    for (const src of [lState.study_time_ms_by_subject || {}, rState.study_time_ms_by_subject || {}]) {
+      for (const [k, v] of Object.entries(src)) {
+        const val = Number(v || 0);
+        if (val > (studyTime[k] || 0)) studyTime[k] = val;
+      }
+    }
+    mergedState.study_time_ms_by_subject = studyTime;
+
     const lExamTs = tsValue(lState.exams_cache_updated_at);
     const rExamTs = tsValue(rState.exams_cache_updated_at);
     if (rExamTs > lExamTs && Array.isArray(rState.exams_cache)) {
@@ -702,6 +790,12 @@
         prev_memory: prevAtomMem,
         prev_prereqs: prevPrereqsMem,
       };
+      const canonSubj = canonicalSonarSubject(atom.asignatura);
+      if (canonSubj) {
+        state.study_time_ms_by_subject = state.study_time_ms_by_subject || {};
+        const addMs = Math.min(Math.max(0, Number(body.response_ms || 0)), 120000);
+        state.study_time_ms_by_subject[canonSubj] = Number(state.study_time_ms_by_subject[canonSubj] || 0) + addMs;
+      }
       saveCatalog(atoms);
       recordActivity(state, false);
       if (global.MnemosineCloudSync) global.MnemosineCloudSync.schedulePush();

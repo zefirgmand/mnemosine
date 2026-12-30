@@ -364,7 +364,7 @@ function switchView(viewName) {
 
   if (viewName === "hoy") refreshDashboard();
   if (viewName === "biblioteca") refreshAtoms().then(renderBibliotecaView);
-  if (viewName === "mapa") refreshAtoms().then(renderMapView);
+  if (viewName === "sonar") refreshDashboard().then(() => renderSonarView());
   if (viewName === "entrada") {
     refreshSuggestions();
     populateSubjectDatalist();
@@ -376,6 +376,7 @@ async function refreshDashboard() {
     const data = await api("/api/dashboard");
     AppState.dashboard = data;
     renderDashboard(data);
+    if (AppState.view === "sonar") renderSonarView();
   } catch (err) {
     showToast(err.message);
   }
@@ -386,7 +387,6 @@ async function refreshAtoms() {
   AppState.atoms = data.atoms || [];
   const badge = document.getElementById("nav-atoms-badge");
   if (badge) badge.textContent = String(AppState.atoms.length);
-  populateMapSubjectFilter();
   populateBibSubjectFilter();
   return AppState.atoms;
 }
@@ -1756,289 +1756,203 @@ function renderBibliotecaView() {
   );
 }
 
-/* ==================== VISTA 3: MAPA SONAR Y LISTA ==================== */
-function populateMapSubjectFilter() {
-  const sel = document.getElementById("map-subject-filter");
-  const current = sel.value;
-  const subjects = Array.from(new Set(AppState.atoms.map((a) => a.asignatura))).sort();
-  sel.innerHTML = `<option value="">Todas las asignaturas</option>` +
-    subjects.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
-  sel.value = current;
-  populateMapTemaFilter();
+/* ==================== VISTA 4: SÓNAR PENTAGONAL (HÍBRIDO A+B+C) ==================== */
+function formatStudyDuration(ms) {
+  const totalSec = Math.max(0, Math.round(Number(ms || 0) / 1000));
+  if (totalSec === 0) return "0m";
+  if (totalSec < 60) return `${totalSec}s`;
+  const totalMin = Math.round(totalSec / 60);
+  if (totalMin < 60) return `${totalMin}m`;
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
 }
 
-function populateMapTemaFilter() {
-  const sel = document.getElementById("map-tema-filter");
-  if (!sel) return;
-  const subj = (document.getElementById("map-subject-filter")?.value || "").trim();
-  const current = sel.value;
-  const temas = Array.from(
-    new Set(
-      AppState.atoms
-        .filter((a) => !subj || a.asignatura === subj)
-        .map((a) => a.tema || "General")
-    )
-  ).sort(compareTopics);
-  sel.innerHTML = `<option value="">Todos los temas</option>` +
-    temas.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
-  if (temas.includes(current)) sel.value = current;
-}
+function renderSonarView() {
+  const svg = document.getElementById("sonar-pentagon-svg");
+  const listEl = document.getElementById("sonar-breakdown-list");
+  if (!svg || !listEl) return;
 
-function getFilteredAtoms() {
-  const subj = document.getElementById("map-subject-filter").value;
-  const tema = document.getElementById("map-tema-filter")?.value || "";
-  const q = (document.getElementById("list-search").value || "").trim().toLowerCase();
-  return AppState.atoms.filter((a) => {
-    if (subj && a.asignatura !== subj) return false;
-    if (tema && (a.tema || "General") !== tema) return false;
-    if (AppState.onlyLeeches && !a.memory?.is_leech) return false;
-    if (q) {
-      const hay = `${a.titulo} ${a.simbolo} ${a.tema} ${a.contenido_principal} ${a.asignatura}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
-}
+  const fallbackSubjects = [
+    { asignatura: "Hidrostática y Estabilidad", label: "Hidrostática", color: "#22D3EE", study_ms: 0, time_pct: 0, atoms_total: 0, atoms_reviewed: 0, coverage_pct: 0, reps: 0 },
+    { asignatura: "Potencia Fluida", label: "Pot. Fluida", color: "#2DD4BF", study_ms: 0, time_pct: 0, atoms_total: 0, atoms_reviewed: 0, coverage_pct: 0, reps: 0 },
+    { asignatura: "Calidad", label: "Calidad", color: "#60A5FA", study_ms: 0, time_pct: 0, atoms_total: 0, atoms_reviewed: 0, coverage_pct: 0, reps: 0 },
+    { asignatura: "Transmisión del Calor", label: "Transm. Calor", color: "#818CF8", study_ms: 0, time_pct: 0, atoms_total: 0, atoms_reviewed: 0, coverage_pct: 0, reps: 0 },
+    { asignatura: "Cálculo de Estructuras", label: "Estructuras", color: "#38BDF8", study_ms: 0, time_pct: 0, atoms_total: 0, atoms_reviewed: 0, coverage_pct: 0, reps: 0 },
+  ];
 
-function renderMapView() {
-  const atoms = getFilteredAtoms();
-  document.getElementById("map-graph-wrap").classList.toggle("hidden", AppState.mapMode !== "grafo");
-  document.getElementById("map-list-wrap").classList.toggle("hidden", AppState.mapMode !== "lista");
+  const sonarData = (AppState.dashboard && AppState.dashboard.sonar) || { total_ms: 0, subjects: fallbackSubjects };
+  const subjects = Array.isArray(sonarData.subjects) && sonarData.subjects.length === 5 ? sonarData.subjects : fallbackSubjects;
+  const totalMs = Number(sonarData.total_ms || 0);
+  const totalReps = subjects.reduce((acc, s) => acc + Number(s.reps || 0), 0);
 
-  if (AppState.mapMode === "grafo") {
-    renderSonarGraph(atoms);
-  } else {
-    renderAtomsList(atoms);
+  const totalBadge = document.getElementById("sonar-total-badge");
+  if (totalBadge) totalBadge.textContent = `Total Mnemosine: ${formatStudyDuration(totalMs)}`;
+  const repsBadge = document.getElementById("sonar-reps-badge");
+  if (repsBadge) repsBadge.textContent = `${totalReps} repaso${totalReps === 1 ? "" : "s"}`;
+
+  // Geometría SVG híbrida: Esfera graduada 360° (C) + Barrido radar móvil (A) + Cristal bioluminiscente facetado (B)
+  const CX = 210, CY = 200, R = 110;
+  function pt(idx, frac) {
+    const angle = (-90 + idx * 72) * (Math.PI / 180);
+    return [CX + R * frac * Math.cos(angle), CY + R * frac * Math.sin(angle)];
   }
-}
+  function polyPoints(frac) {
+    return subjects.map((_, i) => pt(i, frac).map((n) => n.toFixed(1)).join(",")).join(" ");
+  }
+  function radioFor(s) {
+    if (totalMs <= 0) return 0.08;
+    return Math.max(0.08, Math.min(1.0, Number(s.time_pct || 0) / 100));
+  }
+  function dataPoints() {
+    return subjects.map((s, i) => pt(i, radioFor(s)).map((n) => n.toFixed(1)).join(",")).join(" ");
+  }
+  function labelPos(idx, dist) {
+    const angle = (-90 + idx * 72) * (Math.PI / 180);
+    const x = CX + (R + dist) * Math.cos(angle);
+    const y = CY + (R + dist) * Math.sin(angle);
+    let anchor = "middle";
+    if (Math.cos(angle) > 0.25) anchor = "start";
+    if (Math.cos(angle) < -0.25) anchor = "end";
+    return { x, y, anchor };
+  }
 
-function renderSonarGraph(atoms) {
-  const svg = document.getElementById("sonar-svg");
-  const cx = 410, cy = 230;
+  // Rayitas graduadas de 360° (C)
+  let ticks = "";
+  for (let deg = 0; deg < 360; deg += 10) {
+    const rad = (deg - 90) * (Math.PI / 180);
+    const major = deg % 30 === 0;
+    const r1 = R + 7;
+    const r2 = R + (major ? 16 : 11);
+    ticks += `<line x1="${(CX + r1 * Math.cos(rad)).toFixed(1)}" y1="${(CY + r1 * Math.sin(rad)).toFixed(1)}" x2="${(CX + r2 * Math.cos(rad)).toFixed(1)}" y2="${(CY + r2 * Math.sin(rad)).toFixed(1)}" stroke="${major ? "rgba(34,211,238,0.58)" : "rgba(148,163,184,0.26)"}" stroke-width="${major ? 1.2 : 0.8}" />`;
+  }
 
-  // Fondo sonar: anillos concéntricos + ejes de mira + ticks discretos
-  let content = `
+  // Retícula pentagonal concéntrica
+  const rings = [0.25, 0.5, 0.75, 1.0]
+    .map((f) => `<polygon points="${polyPoints(f)}" fill="${f === 1 ? "rgba(8,21,38,0.62)" : "none"}" stroke="rgba(125,211,252,${f === 1 ? 0.36 : 0.16})" stroke-width="${f === 1 ? 1.3 : 0.85}" ${f < 1 ? 'stroke-dasharray="2 3"' : ""} />`)
+    .join("");
+
+  // Ejes radiales coloreados
+  const axes = subjects
+    .map((s, i) => {
+      const [x, y] = pt(i, 1);
+      return `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${s.color}" stroke-opacity="0.28" stroke-width="1" />`;
+    })
+    .join("");
+
+  // Sectores facetados de cristal bioluminiscente (B)
+  const facets = subjects
+    .map((s, i) => {
+      const next = (i + 1) % 5;
+      const [x1, y1] = pt(i, radioFor(s));
+      const [x2, y2] = pt(next, radioFor(subjects[next]));
+      return `<polygon points="${CX},${CY} ${x1.toFixed(1)},${y1.toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)}" fill="${s.color}" fill-opacity="0.30" stroke="${s.color}" stroke-opacity="0.58" stroke-width="1" />`;
+    })
+    .join("");
+
+  // Vértices luminosos
+  const dots = subjects
+    .map((s, i) => {
+      const [x, y] = pt(i, radioFor(s));
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" fill="${s.color}" fill-opacity="0.28" />
+              <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.8" fill="${s.color}" />`;
+    })
+    .join("");
+
+  // Cápsulas de cristal retroiluminadas en los 5 vértices (B) con % y tiempo
+  const labels = subjects
+    .map((s, i) => {
+      const p = labelPos(i, i === 0 ? 34 : 26);
+      const bw = 96;
+      const bh = 34;
+      let rx = p.anchor === "middle" ? p.x - bw / 2 : p.anchor === "start" ? p.x - 4 : p.x - bw + 4;
+      rx = Math.max(4, Math.min(420 - bw - 4, rx));
+      let ry = i === 0 ? p.y - 26 : i === 2 || i === 3 ? p.y - 2 : p.y - 18;
+      ry = Math.max(4, Math.min(400 - bh - 4, ry));
+      const dur = formatStudyDuration(s.study_ms);
+      return `
+        <g>
+          <rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${bw}" height="${bh}" rx="8" fill="rgba(10,23,40,0.92)" stroke="${s.color}" stroke-opacity="0.55" stroke-width="1.1" />
+          <text x="${(rx + bw / 2).toFixed(1)}" y="${(ry + 13).toFixed(1)}" text-anchor="middle" fill="#F1F5F9" font-size="11" font-weight="600">${escapeHtml(s.label)}</text>
+          <text x="${(rx + bw / 2).toFixed(1)}" y="${(ry + 27).toFixed(1)}" text-anchor="middle" fill="${s.color}" font-size="10.5" font-family="var(--font-mono)">${s.time_pct}% · ${dur}</text>
+        </g>`;
+    })
+    .join("");
+
+  svg.innerHTML = `
     <defs>
-      <marker id="arrow-cyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-        <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#38BDF8" fill-opacity="0.7" />
-      </marker>
-      <filter id="glow-node" x="-40%" y="-40%" width="180%" height="180%">
-        <feGaussianBlur stdDeviation="4" result="blur" />
-        <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+      <linearGradient id="sonarSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" stop-color="#22D3EE" stop-opacity="0" />
+        <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.24" />
+      </linearGradient>
+      <filter id="sonarGlow" x="-30%" y="-30%" width="160%" height="160%">
+        <feGaussianBlur stdDeviation="3.2" result="b" />
+        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
       </filter>
     </defs>
-    <g opacity="0.28">
-      <circle cx="${cx}" cy="${cy}" r="70" fill="none" stroke="#22D3EE" stroke-width="0.8" />
-      <circle cx="${cx}" cy="${cy}" r="140" fill="none" stroke="#22D3EE" stroke-width="0.8" stroke-dasharray="3 5" />
-      <circle cx="${cx}" cy="${cy}" r="210" fill="none" stroke="#22D3EE" stroke-width="0.8" />
-      <line x1="20" y1="${cy}" x2="800" y2="${cy}" stroke="#22D3EE" stroke-width="0.6" stroke-opacity="0.45" />
-      <line x1="${cx}" y1="12" x2="${cx}" y2="448" stroke="#22D3EE" stroke-width="0.6" stroke-opacity="0.45" />
+    <circle cx="${CX}" cy="${CY}" r="${R + 16}" fill="rgba(5,12,22,0.55)" stroke="rgba(56,189,248,0.22)" stroke-width="1" />
+    ${ticks}
+    ${rings}
+    <g class="sonar-sweep-arm">
+      <path d="M ${CX} ${CY} L ${CX} ${CY - R} A ${R} ${R} 0 0 1 ${(CX + R * 0.72).toFixed(1)} ${(CY - R * 0.69).toFixed(1)} Z" fill="url(#sonarSweepGrad)" />
+      <line x1="${CX}" y1="${CY}" x2="${CX}" y2="${CY - R}" stroke="#22D3EE" stroke-opacity="0.5" stroke-width="1.3" />
     </g>
+    ${axes}
+    ${facets}
+    <polygon points="${dataPoints()}" fill="none" stroke="#67E8F9" stroke-width="2.2" filter="url(#sonarGlow)" />
+    <circle cx="${CX}" cy="${CY}" r="4.2" fill="#050C16" stroke="#22D3EE" stroke-width="1.8" />
+    <circle cx="${CX}" cy="${CY}" r="1.6" fill="#22D3EE" />
+    ${dots}
+    ${labels}
   `;
 
-  if (atoms.length === 0) {
-    content += `<text x="${cx}" y="${cy}" text-anchor="middle" fill="#94A3B8" font-size="14">Sin átomos para este filtro</text>`;
-    svg.innerHTML = content;
-    return;
-  }
-
-  // Calcular profundidad topológica por prerrequisitos (izquierda -> derecha)
-  const byId = Object.fromEntries(atoms.map((a) => [a.id, a]));
-  const depthMemo = {};
-  function getDepth(id, seen = new Set()) {
-    if (depthMemo[id] !== undefined) return depthMemo[id];
-    const a = byId[id];
-    if (!a || !a.prerrequisitos || a.prerrequisitos.length === 0) {
-      depthMemo[id] = 0;
-      return 0;
-    }
-    seen.add(id);
-    let maxD = 0;
-    for (const p of a.prerrequisitos) {
-      if (byId[p] && !seen.has(p)) {
-        maxD = Math.max(maxD, getDepth(p, new Set(seen)) + 1);
-      }
-    }
-    depthMemo[id] = maxD;
-    return maxD;
-  }
-
-  const cols = {};
-  atoms.forEach((a) => {
-    const d = getDepth(a.id);
-    cols[d] = cols[d] || [];
-    cols[d].push(a);
-  });
-
-  const colKeys = Object.keys(cols).map(Number).sort((a, b) => a - b);
-  const pos = {};
-  const colSpacing = colKeys.length > 1 ? 600 / (colKeys.length - 1) : 0;
-
-  colKeys.forEach((d, cIdx) => {
-    const colAtoms = cols[d];
-    const x = colKeys.length === 1 ? cx : 110 + cIdx * colSpacing;
-    const stepY = 340 / (colAtoms.length + 1);
-    colAtoms.forEach((a, rIdx) => {
-      pos[a.id] = { x, y: 60 + (rIdx + 1) * stepY };
-    });
-  });
-
-  // Aristas de dependencia
-  atoms.forEach((a) => {
-    (a.prerrequisitos || []).forEach((pid) => {
-      if (!pos[pid] || !pos[a.id]) return;
-      const p1 = pos[pid];
-      const p2 = pos[a.id];
-      const dx = p2.x - p1.x;
-      const dy = p2.y - p1.y;
-      const dist = Math.hypot(dx, dy) || 1;
-      const r = 34;
-      const x1 = p1.x + (dx / dist) * r;
-      const y1 = p1.y + (dy / dist) * r;
-      const x2 = p2.x - (dx / dist) * (r + 5);
-      const y2 = p2.y - (dy / dist) * (r + 5);
-      content += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#38BDF8" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#arrow-cyan)" />`;
-    });
-  });
-
-  const colorMap = { aqua: "#2DD4BF", indigo: "#818CF8", coral: "#FB7185" };
-
-  // Nodos
-  atoms.forEach((a) => {
-    const { x, y } = pos[a.id];
-    const col = colorMap[a.computed?.status_color] || "#22D3EE";
-    const isSel = AppState.selectedNodeId === a.id;
-    const label = fallbackFormatLatex(a.simbolo || a.titulo).slice(0, 10);
-    content += `
-      <g class="sonar-node" data-node-id="${escapeHtml(a.id)}" style="cursor:pointer">
-        <circle cx="${x}" cy="${y}" r="${isSel ? 34 : 30}" fill="#081526" stroke="${col}" stroke-width="${isSel ? 3 : 2}" filter="url(#glow-node)" />
-        <text x="${x}" y="${y + 4}" text-anchor="middle" fill="#F1F5F9" font-size="13" font-family="var(--font-mono)" font-weight="600">${escapeHtml(label)}</text>
-        <text x="${x}" y="${y + 46}" text-anchor="middle" fill="#94A3B8" font-size="10.5">${escapeHtml(a.titulo.slice(0, 22))}</text>
-      </g>
-    `;
-  });
-
-  svg.innerHTML = content;
-  svg.querySelectorAll(".sonar-node").forEach((g) => {
-    g.addEventListener("click", () => {
-      AppState.selectedNodeId = g.dataset.nodeId;
-      renderSonarGraph(atoms);
-      renderNodeInspector(byId[AppState.selectedNodeId]);
-    });
-  });
-
-  if (AppState.selectedNodeId && byId[AppState.selectedNodeId]) {
-    renderNodeInspector(byId[AppState.selectedNodeId]);
-  }
-}
-
-function clearNodeInspector() {
-  AppState.selectedNodeId = null;
-  document.getElementById("node-inspector").innerHTML = `
-    <div class="inspector-empty">
-      <span class="muted-label">Inspector técnico</span>
-      <p>Selecciona un nodo en el grafo sonar para ver su fórmula, estabilidad FSRS, dependencias y trampas.</p>
-    </div>`;
-  renderMapView();
-}
-
-function renderNodeInspector(atom) {
-  const box = document.getElementById("node-inspector");
-  if (!atom) return;
-  const mem = atom.memory || {};
-  const comp = atom.computed || {};
-  box.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span class="mono-tag">${escapeHtml(atom.tipo)}</span>
-      <span class="muted-label" style="margin-right:auto">${escapeHtml(phaseLabel(mem.phase || 1))}</span>
-      <button type="button" class="pill-btn subtle" id="insp-close" title="Cerrar inspector">✕</button>
-    </div>
-    <h2>${escapeHtml(atom.titulo)}</h2>
-    <span class="muted-label">${escapeHtml(atom.asignatura)} · ${escapeHtml(atom.tema)}</span>
-    <div class="inspector-formula" id="insp-formula"></div>
-    <p style="font-size:13px;color:var(--text-soft)">${escapeHtml(atom.intuicion_breve || "Sin intuición registrada.")}</p>
-    <div class="inspector-stats">
-      <div class="stat-pill"><span class="muted-label">Estabilidad</span><div class="mono cyan">${mem.stability || 0} d</div></div>
-      <div class="stat-pill"><span class="muted-label">Retención</span><div class="mono aqua">${comp.retention_pct || 0}%</div></div>
-      <div class="stat-pill"><span class="muted-label">Dificultad</span><div class="mono">${mem.difficulty || 5}/10</div></div>
-      <div class="stat-pill"><span class="muted-label">Repasos</span><div class="mono">${mem.reps || 0} (${mem.lapses || 0} fallos)</div></div>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px">
-      <button class="btn primary glow" id="insp-practice">Practicar ahora</button>
-      <div style="display:flex;gap:8px">
-        <button class="btn secondary" style="flex:1" id="insp-edit">Editar</button>
-        <button class="btn ghost" style="flex:1;color:var(--coral)" id="insp-del">Eliminar</button>
-      </div>
-    </div>
-  `;
-  const fEl = document.getElementById("insp-formula");
-  if (looksLikeLatex(atom.contenido_principal, atom.tipo)) {
-    renderMath(fEl, atom.contenido_principal);
-  } else {
-    fEl.textContent = atom.contenido_principal;
-  }
-
-  document.getElementById("insp-close").addEventListener("click", clearNodeInspector);
-  document.getElementById("insp-practice").addEventListener("click", () => startSession("single", null, atom.id));
-  document.getElementById("insp-edit").addEventListener("click", () => loadAtomIntoForm(atom));
-  document.getElementById("insp-del").addEventListener("click", () => deleteAtom(atom.id));
-}
-
-function renderAtomsList(atoms) {
-  const box = document.getElementById("atoms-list-container");
-  if (atoms.length === 0) {
-    box.innerHTML = `<p class="muted-label" style="padding:14px">No hay átomos que coincidan con el filtro.</p>`;
-    return;
-  }
-  box.innerHTML = atoms
-    .map((a) => {
-      const mem = a.memory || {};
-      const col = a.computed?.status_color || "indigo";
+  // Desglose de las 5 asignaturas (% de tiempo en Mnemosine + tiempo + cobertura de átomos)
+  listEl.innerHTML = subjects
+    .map((s) => {
+      const dur = formatStudyDuration(s.study_ms);
+      const covText =
+        s.atoms_total > 0
+          ? `${s.atoms_reviewed}/${s.atoms_total} átomos vistos (${s.coverage_pct}%)`
+          : "Sin átomos aún";
       return `
-        <div class="atom-list-row">
-          <div>
-            <div style="display:flex;align-items:center;gap:8px">
-              <i class="dot ${col}"></i>
-              <strong>${escapeHtml(a.titulo)}</strong>
-              ${a.es_ejemplo ? '<span class="mono-tag">ejemplo</span>' : ""}
-              ${mem.is_leech ? '<span class="mono-tag" style="color:var(--coral);border-color:var(--coral)">sanguijuela</span>' : ""}
+        <div class="sonar-subj-row">
+          <div class="sonar-subj-top">
+            <div class="sonar-subj-name">
+              <span class="sonar-subj-dot" style="background:${s.color};box-shadow:0 0 8px ${s.color}"></span>
+              <span>${escapeHtml(s.asignatura)}</span>
             </div>
-            <div class="muted-label" style="margin-top:3px">
-              ${escapeHtml(a.asignatura)} · ${escapeHtml(a.tema)} · S = <span class="mono">${mem.stability || 0} d</span> · Retención <span class="mono">${a.computed?.retention_pct || 0}%</span>
-            </div>
+            <span class="mono" style="color:${s.color};font-weight:600;font-size:13.5px">${s.time_pct}% · ${dur}</span>
           </div>
-          <div style="display:flex;gap:8px">
-            <button class="pill-btn" data-list-prac="${escapeHtml(a.id)}">Practicar</button>
-            <button class="pill-btn" data-list-edit="${escapeHtml(a.id)}">Editar</button>
-            <button class="pill-btn" style="color:var(--coral)" data-list-del="${escapeHtml(a.id)}">Eliminar</button>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${Math.max(s.time_pct, s.study_ms > 0 ? 3 : 0)}%;background:${s.color}"></div>
+          </div>
+          <div class="sonar-subj-metrics">
+            <span>${escapeHtml(covText)} · ${s.reps} rep.</span>
+            ${
+              s.atoms_total > 0
+                ? `<button type="button" class="pill-btn subtle" data-sonar-train="${escapeHtml(s.asignatura)}" style="padding:3px 10px;font-size:11.5px;min-height:30px">▶ Entrenar</button>`
+                : ""
+            }
           </div>
         </div>
       `;
     })
     .join("");
 
-  box.querySelectorAll("[data-list-prac]").forEach((b) =>
-    b.addEventListener("click", () => startSession("single", null, b.dataset.listPrac))
-  );
-  box.querySelectorAll("[data-list-edit]").forEach((b) =>
-    b.addEventListener("click", () => {
-      const found = AppState.atoms.find((x) => x.id === b.dataset.listEdit);
-      if (found) loadAtomIntoForm(found);
-    })
-  );
-  box.querySelectorAll("[data-list-del]").forEach((b) =>
-    b.addEventListener("click", () => deleteAtom(b.dataset.listDel))
-  );
+  listEl.querySelectorAll("[data-sonar-train]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      startSession("5min", btn.dataset.sonarTrain);
+    });
+  });
 }
 
 async function deleteAtom(id) {
   if (!confirm("¿Eliminar este átomo de tu catálogo?")) return;
   try {
     await api(`/api/atoms/${encodeURIComponent(id)}`, { method: "DELETE" });
-    AppState.selectedNodeId = null;
-    await refreshAtoms();
-    renderMapView();
+    await Promise.all([refreshAtoms(), refreshDashboard()]);
     renderBibliotecaView();
+    if (AppState.view === "sonar") renderSonarView();
     showToast("Átomo eliminado.");
   } catch (err) {
     showToast(err.message);
@@ -2377,14 +2291,6 @@ function bindEvents() {
   document.getElementById("btn-close-session").addEventListener("click", closeSession);
   document.getElementById("btn-start-wakeful").addEventListener("click", startWakefulTimer);
 
-  // Ayuda rápida del mapa
-  document.getElementById("btn-map-help").addEventListener("click", () => {
-    document.getElementById("map-help-box").classList.toggle("hidden");
-  });
-  document.getElementById("btn-close-map-help").addEventListener("click", () => {
-    document.getElementById("map-help-box").classList.add("hidden");
-  });
-
   // Importador de paquetes JSON con vista previa previa a guardar
   let pendingImportAtoms = [];
   const fileInput = document.getElementById("import-json-file");
@@ -2504,37 +2410,6 @@ function bindEvents() {
     await api("/api/atoms/clear-examples", { method: "POST", body: "{}" });
     await Promise.all([refreshAtoms(), refreshDashboard()]);
     renderBibliotecaView();
-    showToast("Ejemplos iniciales eliminados.");
-  });
-
-  // Mapa controls
-  document.querySelectorAll("[data-map-mode]").forEach((b) => {
-    b.addEventListener("click", () => {
-      AppState.mapMode = b.dataset.mapMode;
-      document.querySelectorAll("[data-map-mode]").forEach((x) =>
-        x.classList.toggle("active", x.dataset.mapMode === AppState.mapMode)
-      );
-      renderMapView();
-    });
-  });
-
-  document.getElementById("map-subject-filter").addEventListener("change", () => {
-    populateMapTemaFilter();
-    renderMapView();
-  });
-  document.getElementById("map-tema-filter")?.addEventListener("change", renderMapView);
-  document.getElementById("list-search").addEventListener("input", renderMapView);
-  document.getElementById("btn-filter-leeches").addEventListener("click", (e) => {
-    AppState.onlyLeeches = !AppState.onlyLeeches;
-    e.currentTarget.classList.toggle("active", AppState.onlyLeeches);
-    renderMapView();
-  });
-
-  document.getElementById("btn-clear-examples").addEventListener("click", async () => {
-    if (!confirm("¿Eliminar los átomos marcados como ejemplo inicial?")) return;
-    await api("/api/atoms/clear-examples", { method: "POST", body: "{}" });
-    await refreshAtoms();
-    renderMapView();
     showToast("Ejemplos iniciales eliminados.");
   });
 
