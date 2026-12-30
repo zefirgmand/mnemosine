@@ -38,6 +38,9 @@ const AppState = {
     graded: false,
     clozeIndex: 0,
     selectedChip: null,
+    activeChallenge: null,
+    selectedChoiceIdx: null,
+    assemblyPicked: [],
     typedAnswer: "",
     voiceTranscript: "",
     voiceRec: null,
@@ -716,7 +719,13 @@ function chooseBestModeForAtom(atom, pinnedMode) {
   const hasInteractiveBlocks = Boolean((atom.bloques && atom.bloques.length > 0) || atom.imagen_path);
   if (pinnedMode) {
     if (pinnedMode === "bloques" && !hasInteractiveBlocks) return "teclado";
+    if (pinnedMode === "montar" && (!window.MnemosineChallenges || !window.MnemosineChallenges.buildAssemblyChallenge(atom))) {
+      return "teclado";
+    }
     return pinnedMode;
+  }
+  if (window.MnemosineChallenges && typeof window.MnemosineChallenges.pickAdaptiveMode === "function") {
+    return window.MnemosineChallenges.pickAdaptiveMode(atom, AppState.atoms);
   }
   const phase = atom.memory?.phase || 1;
   if (atom.tipo === "formula" && hasInteractiveBlocks && phase <= 2) {
@@ -738,6 +747,9 @@ function renderCurrentChallenge() {
   s.graded = false;
   s.lastGradeMeta = null;
   s.selectedChip = null;
+  s.activeChallenge = null;
+  s.selectedChoiceIdx = null;
+  s.assemblyPicked = [];
   s.typedAnswer = "";
   s.voiceTranscript = "";
   s.confidence = "dudo";
@@ -823,6 +835,197 @@ function buildOcclusionImageHTML(atom, revealed = false) {
 function renderResponseMode(atom) {
   const area = document.getElementById("response-area");
   const mode = AppState.session.mode;
+  const promptEl = document.getElementById("challenge-prompt");
+  const defaultPrompt =
+    atom.pregunta_base ||
+    (atom.tipo === "formula"
+      ? `Recupera y verifica la expresión de ${atom.titulo}`
+      : `Explica con tus palabras y términos clave: ${atom.titulo}`);
+  if (promptEl) promptEl.textContent = defaultPrompt;
+
+  AppState.session.activeChallenge = null;
+  AppState.session.selectedChoiceIdx = null;
+  AppState.session.assemblyPicked = [];
+
+  if (mode === "intruso" && window.MnemosineChallenges) {
+    const ch = window.MnemosineChallenges.buildIntruderChallenge(atom, AppState.atoms);
+    if (!ch) {
+      area.innerHTML = `<div class="paper-box">No hay suficientes fórmulas hermanas en este tema para generar un intruso. Prueba <strong>Montar</strong> o <strong>Escribir</strong>.</div>`;
+      return;
+    }
+    AppState.session.activeChallenge = ch;
+    if (promptEl) promptEl.textContent = ch.prompt;
+    const isConcept = ch.options.some((o) => o.tipo !== "formula");
+    area.innerHTML = `<div class="choice-grid ${isConcept ? "single-col" : ""}" id="choice-grid"></div>`;
+    const grid = document.getElementById("choice-grid");
+    ch.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-card";
+      btn.dataset.choiceIdx = String(idx);
+      btn.innerHTML = `
+        <div class="choice-card-head">
+          <span>${escapeHtml(opt.titulo)}</span>
+          <span class="mono">#${idx + 1}</span>
+        </div>
+        <div class="choice-card-body"></div>`;
+      const bodyEl = btn.querySelector(".choice-card-body");
+      if (looksLikeLatex(opt.content, opt.tipo)) renderMath(bodyEl, opt.content);
+      else bodyEl.textContent = opt.content;
+      btn.addEventListener("click", () => {
+        if (AppState.session.revealed) return;
+        AppState.session.selectedChoiceIdx = idx;
+        grid.querySelectorAll(".choice-card").forEach((c) => c.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+      grid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (mode === "herramienta" && window.MnemosineChallenges) {
+    const ch = window.MnemosineChallenges.buildToolChoiceChallenge(atom, AppState.atoms);
+    if (!ch) {
+      area.innerHTML = `<div class="paper-box">Se necesitan al menos 3 átomos en el catálogo para el modo Elegir herramienta.</div>`;
+      return;
+    }
+    AppState.session.activeChallenge = ch;
+    if (promptEl) promptEl.textContent = ch.prompt;
+    const isConcept = ch.options.some((o) => o.tipo !== "formula");
+    area.innerHTML = `<div class="choice-grid ${isConcept ? "single-col" : ""}" id="choice-grid"></div>`;
+    const grid = document.getElementById("choice-grid");
+    ch.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-card";
+      btn.dataset.choiceIdx = String(idx);
+      btn.innerHTML = `
+        <div class="choice-card-head">
+          <span>Opción ${idx + 1}</span>
+        </div>
+        <div class="choice-card-body"></div>`;
+      const bodyEl = btn.querySelector(".choice-card-body");
+      if (looksLikeLatex(opt.content, opt.tipo)) renderMath(bodyEl, opt.content);
+      else bodyEl.textContent = opt.content;
+      btn.addEventListener("click", () => {
+        if (AppState.session.revealed) return;
+        AppState.session.selectedChoiceIdx = idx;
+        grid.querySelectorAll(".choice-card").forEach((c) => c.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+      grid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (mode === "fisica" && window.MnemosineChallenges) {
+    const ch = window.MnemosineChallenges.buildPhysicsChallenge(atom, AppState.atoms);
+    if (!ch) {
+      area.innerHTML = `<div class="paper-box">Este átomo no tiene todavía unidades, potencias o intuición para reto físico. Prueba <strong>Montar</strong> o <strong>Escribir</strong>.</div>`;
+      return;
+    }
+    AppState.session.activeChallenge = ch;
+    if (promptEl) promptEl.textContent = ch.prompt;
+    const singleCol = ch.subtype === "intuicion";
+    area.innerHTML = `<div class="choice-grid ${singleCol ? "single-col" : ""}" id="choice-grid"></div>`;
+    const grid = document.getElementById("choice-grid");
+    ch.options.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "choice-card";
+      btn.dataset.choiceIdx = String(idx);
+      btn.innerHTML = `<div class="choice-card-body" style="font-size:${singleCol ? "13.5px;text-align:left" : "15px"}">${escapeHtml(opt.label)}</div>`;
+      btn.addEventListener("click", () => {
+        if (AppState.session.revealed) return;
+        AppState.session.selectedChoiceIdx = idx;
+        grid.querySelectorAll(".choice-card").forEach((c) => c.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+      grid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (mode === "montar" && window.MnemosineChallenges) {
+    const ch = window.MnemosineChallenges.buildAssemblyChallenge(atom);
+    if (!ch) {
+      area.innerHTML = `<div class="paper-box">El modo <strong>Montar</strong> aplica a fórmulas con bloques. Usa <strong>Escribir</strong> o <strong>Elegir</strong> para este átomo.</div>`;
+      return;
+    }
+    AppState.session.activeChallenge = ch;
+    if (promptEl) promptEl.textContent = `🧱 Monta la fórmula completa de «${atom.titulo}» (cuidado con las piezas trampa):`;
+    area.innerHTML = `
+      <div class="assembly-tray" id="assembly-tray"></div>
+      <div class="assembly-controls">
+        <button type="button" class="pill-btn subtle" id="btn-asm-undo">⌫ Quitar última</button>
+        <button type="button" class="pill-btn subtle" id="btn-asm-clear">🗑️ Limpiar</button>
+      </div>
+      <div class="chips-row" id="asm-pool"></div>`;
+
+    const tray = document.getElementById("assembly-tray");
+    const poolEl = document.getElementById("asm-pool");
+
+    function redrawAssembly() {
+      tray.innerHTML = "";
+      if (ch.lhs) {
+        const lhsSpan = document.createElement("span");
+        lhsSpan.style.color = "var(--cyan)";
+        renderMath(lhsSpan, ch.lhs);
+        tray.appendChild(lhsSpan);
+      }
+      if (AppState.session.assemblyPicked.length === 0) {
+        const ph = document.createElement("span");
+        ph.className = "muted-label";
+        ph.textContent = "Toca las piezas en orden…";
+        tray.appendChild(ph);
+      } else {
+        AppState.session.assemblyPicked.forEach((item, pos) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "assembly-piece";
+          renderMath(b, item.tex);
+          b.addEventListener("click", () => {
+            if (AppState.session.revealed) return;
+            AppState.session.assemblyPicked.splice(pos, 1);
+            redrawAssembly();
+          });
+          tray.appendChild(b);
+        });
+      }
+
+      const usedKeys = new Set(AppState.session.assemblyPicked.map((x) => x.key));
+      poolEl.innerHTML = "";
+      ch.pool.forEach((item) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "token-chip";
+        if (usedKeys.has(item.key)) {
+          btn.disabled = true;
+          btn.style.opacity = "0.28";
+        }
+        renderMath(btn, item.tex);
+        btn.addEventListener("click", () => {
+          if (AppState.session.revealed || usedKeys.has(item.key)) return;
+          AppState.session.assemblyPicked.push(item);
+          redrawAssembly();
+        });
+        poolEl.appendChild(btn);
+      });
+    }
+
+    document.getElementById("btn-asm-undo").addEventListener("click", () => {
+      if (AppState.session.revealed) return;
+      AppState.session.assemblyPicked.pop();
+      redrawAssembly();
+    });
+    document.getElementById("btn-asm-clear").addEventListener("click", () => {
+      if (AppState.session.revealed) return;
+      AppState.session.assemblyPicked = [];
+      redrawAssembly();
+    });
+    redrawAssembly();
+    return;
+  }
 
   if (mode === "bloques") {
     if (atom.imagen_path && (!atom.bloques || atom.bloques.length === 0)) {
@@ -1219,7 +1422,75 @@ function revealSolution() {
   const hasTraps = (atom.trampas || []).length > 0;
   let suggestedGrade = null;
 
-  if (mode === "bloques" && atom.bloques && atom.bloques.length > 0) {
+  if (mode === "intruso" && AppState.session.activeChallenge) {
+    const ch = AppState.session.activeChallenge;
+    const picked = AppState.session.selectedChoiceIdx;
+    document.querySelectorAll("#choice-grid .choice-card").forEach((card, i) => {
+      if (i === ch.intruderIndex) card.classList.add("correct");
+      else if (i === picked && picked !== ch.intruderIndex) card.classList.add("wrong");
+    });
+    if (picked === ch.intruderIndex) {
+      banner.className = "feedback-banner ok";
+      banner.textContent = `✓ ¡Intruso cazado! ${ch.explanation}`;
+      suggestedGrade = 3;
+    } else if (picked !== null) {
+      banner.className = "feedback-banner warn";
+      banner.textContent = `✕ El intruso era la #${ch.intruderIndex + 1}. ${ch.explanation}`;
+      suggestedGrade = 1;
+    } else {
+      banner.className = "feedback-banner info";
+      banner.textContent = `El intruso era la #${ch.intruderIndex + 1}. ${ch.explanation}`;
+      suggestedGrade = 1;
+    }
+  } else if ((mode === "herramienta" || mode === "fisica") && AppState.session.activeChallenge) {
+    const ch = AppState.session.activeChallenge;
+    const picked = AppState.session.selectedChoiceIdx;
+    document.querySelectorAll("#choice-grid .choice-card").forEach((card, i) => {
+      if (i === ch.correctIndex) card.classList.add("correct");
+      else if (i === picked && picked !== ch.correctIndex) card.classList.add("wrong");
+    });
+    const extra = ch.explanation ? ` ${ch.explanation}` : "";
+    if (picked === ch.correctIndex) {
+      banner.className = "feedback-banner ok";
+      banner.textContent = `✓ ¡Elección exacta!${extra}`;
+      suggestedGrade = 3;
+    } else if (picked !== null) {
+      banner.className = "feedback-banner warn";
+      banner.textContent = `✕ Esa no correspondía.${extra || " Revisa la solución oficial abajo."}`;
+      suggestedGrade = 1;
+    } else {
+      banner.className = "feedback-banner info";
+      banner.textContent = `Solución revelada.${extra}`;
+      suggestedGrade = 1;
+    }
+  } else if (mode === "montar" && AppState.session.activeChallenge) {
+    const ch = AppState.session.activeChallenge;
+    const pickedTokens = AppState.session.assemblyPicked.map((x) => x.tex);
+    if (pickedTokens.length === 0) {
+      banner.className = "feedback-banner info";
+      banner.textContent = "Sin piezas montadas. Revisa la solución oficial y califica con honestidad.";
+      suggestedGrade = 1;
+    } else {
+      const exactSeq =
+        pickedTokens.length === ch.solutionTokens.length &&
+        pickedTokens.every((t, i) => t === ch.solutionTokens[i]);
+      const assembledExpr = `${ch.lhs ? ch.lhs + " " : ""}${pickedTokens.join(" ")}`;
+      const ev = exactSeq ? { exact: true, pct: 100 } : EvalEngine.evaluateAnswer(assembledExpr, atom);
+      if (exactSeq || ev.exact) {
+        banner.className = "feedback-banner ok";
+        banner.textContent = "✓ ¡Fórmula montada correctamente! (85 % de peso FSRS).";
+        suggestedGrade = 3;
+      } else if (ev.pct >= 55) {
+        banner.className = "feedback-banner info";
+        banner.textContent = `◐ Casi completa (${ev.pct}%). Revisa el orden o las piezas trampa.`;
+        suggestedGrade = 2;
+      } else {
+        banner.className = "feedback-banner warn";
+        banner.textContent = "✕ La expresión montada no coincide. Compara con la solución oficial.";
+        suggestedGrade = 1;
+      }
+    }
+  } else if (mode === "bloques" && atom.bloques && atom.bloques.length > 0) {
     const expected = atom.bloques[AppState.session.clozeIndex];
     const objectiveMatch = AppState.session.selectedChip === expected;
     if (objectiveMatch) {

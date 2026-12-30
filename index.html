@@ -304,12 +304,16 @@
               <div class="hint-box hidden" id="hint-box"></div>
             </div>
 
-            <!-- Selector de los 4 modos de respuesta -->
+            <!-- Selector de modos de respuesta (con peso FSRS transparente) -->
             <div class="mode-bar" role="tablist" aria-label="Modo de respuesta">
-              <button class="mode-btn active" data-mode="bloques">Bloques</button>
-              <button class="mode-btn" data-mode="papel">Papel</button>
-              <button class="mode-btn" data-mode="teclado">Escribir</button>
-              <button class="mode-btn" data-mode="voz">Voz</button>
+              <button class="mode-btn" data-mode="intruso" title="3 correctas + 1 con errata quirúrgica (72% FSRS)">🕵️ Intruso <span class="mode-wt">72%</span></button>
+              <button class="mode-btn" data-mode="herramienta" title="Elige la fórmula correcta entre 4 confundibles (72% FSRS)">🔀 Elegir <span class="mode-wt">72%</span></button>
+              <button class="mode-btn" data-mode="fisica" title="Unidades, casos límite y sentido físico (72% FSRS)">⚖️ Física <span class="mode-wt">72%</span></button>
+              <button class="mode-btn" data-mode="montar" title="Monta toda la ecuación con piezas trampa (85% FSRS)">🧱 Montar <span class="mode-wt">85%</span></button>
+              <button class="mode-btn active" data-mode="bloques" title="Hueco guiado rápido para anclaje inicial (55% FSRS)">Hueco <span class="mode-wt">55%</span></button>
+              <button class="mode-btn" data-mode="teclado" title="Producción libre escrita (100% FSRS)">Escribir <span class="mode-wt">100%</span></button>
+              <button class="mode-btn" data-mode="papel" title="Papel y lápiz + checklist de trampas (100% FSRS)">Papel <span class="mode-wt">100%</span></button>
+              <button class="mode-btn" data-mode="voz" title="Dictado oral continuo (100% FSRS)">Voz <span class="mode-wt">100%</span></button>
             </div>
 
             <!-- Confianza previa + Confirmar (antes de revelar) -->
@@ -690,6 +694,7 @@
   <script src="./fsrs.js"></script>
   <script src="./offline_store.js"></script>
   <script src="./cloud_sync.js"></script>
+  <script src="./challenge_engine.js"></script>
   <script src="./evaluator.js"></script>
   <script src="./app.js"></script>
 </body>

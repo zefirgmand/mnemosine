@@ -4,7 +4,7 @@
  * incluso con el PC apagado y sin conexión a internet.
  */
 
-const CACHE_NAME = "mnemosine-pwa-v3";
+const CACHE_NAME = "mnemosine-pwa-v4";
 
 const CORE_ASSETS = [
   "./",
@@ -13,6 +13,7 @@ const CORE_ASSETS = [
   "./fsrs.js",
   "./offline_store.js",
   "./cloud_sync.js",
+  "./challenge_engine.js",
   "./evaluator.js",
   "./app.js",
   "./manifest.webmanifest",

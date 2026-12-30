@@ -18,6 +18,21 @@
   const DECAY = -0.5;
   const FACTOR = 19.0 / 81.0;
 
+  const MODE_PROFILES = {
+    teclado: { factor: 1.0, max_s: null, free_recall: true, label: "producción libre (100%)" },
+    papel: { factor: 1.0, max_s: null, free_recall: true, label: "producción libre (100%)" },
+    voz: { factor: 1.0, max_s: null, free_recall: true, label: "producción libre (100%)" },
+    montar: { factor: 0.85, max_s: 18.0, free_recall: true, label: "reconstrucción completa (85%)" },
+    intruso: { factor: 0.72, max_s: 12.0, free_recall: false, label: "detección de erratas (72%)" },
+    herramienta: { factor: 0.72, max_s: 12.0, free_recall: false, label: "discriminación (72%)" },
+    fisica: { factor: 0.72, max_s: 12.0, free_recall: false, label: "sentido físico (72%)" },
+    bloques: { factor: 0.55, max_s: 6.0, free_recall: false, label: "hueco guiado (55%)" },
+  };
+
+  function getModeProfile(mode) {
+    return MODE_PROFILES[String(mode || "").trim().toLowerCase()] || MODE_PROFILES.teclado;
+  }
+
   function clamp(value, low, high) {
     return Math.max(low, Math.min(high, value));
   }
@@ -71,6 +86,7 @@
       interval_days: 0.0,
       is_leech: false,
       hypercorrections: 0,
+      free_recall_reps: 0,
       history: [],
     };
   }
@@ -107,9 +123,9 @@
     return roundTo(interval, 2);
   }
 
-  function computePhase(stability, reps, isLeech) {
+  function computePhase(stability, reps, isLeech, freeRecallReps = 0) {
     if (reps === 0 || isLeech || stability < 1.2) return 1;
-    if (stability < 4.5) return 2;
+    if (stability < 4.5 || freeRecallReps < 1) return 2;
     if (stability < 14.0) return 3;
     return 4;
   }
@@ -178,6 +194,10 @@
     const oldS = Number((memory && memory.stability) || 0.0);
 
     const rBefore = reps > 0 ? computeRetrievability(memory, now) : 0.0;
+    const profile = getModeProfile(mode);
+    const effortFactor = Number(profile.factor);
+    const maxSCap = profile.max_s;
+    const isFreeRecall = Boolean(profile.free_recall);
 
     let newD;
     let newS;
@@ -186,13 +206,21 @@
       if (tired && g <= 2) {
         newD = clamp(5.0 + (newD - 5.0) * 0.4, 1.0, 10.0);
       }
-      newS = initStability(g);
+      const rawS = initStability(g);
+      newS = g >= 2 ? Math.max(0.15, rawS * effortFactor) : rawS;
+      if (g >= 2 && maxSCap !== null) {
+        newS = Math.min(newS, maxSCap);
+      }
     } else {
       newD = nextDifficulty(oldD, g, tired);
       if (g === 1) {
         newS = stabilityAfterLapse(oldD, oldS, rBefore, tired);
       } else {
-        newS = stabilityAfterSuccess(oldD, oldS, rBefore, g);
+        const rawS = stabilityAfterSuccess(oldD, oldS, rBefore, g);
+        newS = oldS + (rawS - oldS) * effortFactor;
+        if (maxSCap !== null && oldS < maxSCap) {
+          newS = Math.min(newS, maxSCap);
+        }
       }
     }
 
@@ -206,6 +234,9 @@
     }
 
     reps += 1;
+    let freeRecallReps = Number((memory && memory.free_recall_reps) || 0);
+    if (isFreeRecall && g >= 3) freeRecallReps += 1;
+
     let isLeech = consecLapses >= 3 || (lapses >= 4 && newS < 3.0);
     if (g >= 3 && consecLapses === 0 && newS >= 4.0) {
       isLeech = false;
@@ -214,7 +245,7 @@
     const targetR = effectiveDesiredRetention(baseRetention, daysToExam);
     const interval = g === 1 ? 0.25 : nextIntervalDays(newS, targetR, daysToExam);
     const dueDt = new Date(now.getTime() + interval * 86400000.0);
-    const newPhase = computePhase(newS, reps, isLeech);
+    const newPhase = computePhase(newS, reps, isLeech, freeRecallReps);
 
     const history = Array.isArray(memory && memory.history) ? memory.history.slice() : [];
     history.push({
@@ -242,13 +273,14 @@
       interval_days: interval,
       is_leech: isLeech,
       hypercorrections: Number((memory && memory.hypercorrections) || 0) + (hypercorrection ? 1 : 0),
+      free_recall_reps: freeRecallReps,
       history: history.slice(-40),
     };
 
     const reasonParts = [
       `S = ${updated.stability} d`,
       `D = ${updated.difficulty}/10`,
-      `objetivo ${Math.round(targetR * 100)}%`,
+      profile.label,
     ];
     if (tired && g <= 2) reasonParts.push("fatiga amortiguada");
     if (daysToExam !== null && daysToExam !== undefined && daysToExam <= 15) {

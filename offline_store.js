@@ -149,7 +149,7 @@
     let statusColor = "aqua";
     if (mem.is_leech || (reps > 0 && r < 0.72)) {
       statusColor = "coral";
-    } else if (reps === 0 || r < 0.86 || Number(mem.stability || 0) < 5.0) {
+    } else if (reps === 0 || r < 0.86 || Number(mem.stability || 0) < 5.0 || Number(mem.free_recall_reps || 0) < 1) {
       statusColor = "indigo";
     }
 
