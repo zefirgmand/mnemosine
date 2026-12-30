@@ -4,7 +4,7 @@
  * incluso con el PC apagado y sin conexión a internet.
  */
 
-const CACHE_NAME = "mnemosine-pwa-v1";
+const CACHE_NAME = "mnemosine-pwa-v2";
 
 const CORE_ASSETS = [
   "./",
