@@ -1,0 +1,729 @@
+<!-- Objetivo de este archivo: Definir la estructura HTML de las 4 vistas principales de Mnemosine (Hoy, Arena de Práctica, Mapa Sonar y Entrada Rápida / Bandeja barcos) con soporte KaTeX y rosa de los vientos en SVG. -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mnemosine · Memoria Adaptativa</title>
+  <link rel="icon" type="image/x-icon" href="./assets/icono_mnemosine.ico" />
+  <link rel="icon" type="image/png" sizes="256x256" href="./assets/icono_mnemosine.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#050C16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mnemosine" />
+  <link rel="stylesheet" href="./vendor/katex/katex.min.css" />
+  <script defer src="./vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-light" aria-hidden="true"></div>
+  <div class="blueprint-grid" aria-hidden="true"></div>
+
+  <div class="app-shell" id="app-shell">
+    <!-- Barra lateral de navegación con Rosa de los Vientos protagonista -->
+    <aside class="sidebar">
+      <div class="brand" title="Mnemosine · Memoria Adaptativa">
+        <svg class="compass-logo" viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.35" />
+          <circle cx="50" cy="50" r="36" fill="none" stroke="currentColor" stroke-width="0.8" stroke-dasharray="2 4" stroke-opacity="0.45" />
+          <!-- Puntas secundarias (NE, SE, SO, NO) -->
+          <polygon points="50,50 72,28 56,50" fill="currentColor" fill-opacity="0.28" />
+          <polygon points="50,50 72,72 50,56" fill="currentColor" fill-opacity="0.28" />
+          <polygon points="50,50 28,72 44,50" fill="currentColor" fill-opacity="0.28" />
+          <polygon points="50,50 28,28 50,44" fill="currentColor" fill-opacity="0.28" />
+          <!-- Puntas cardinales principales (N, E, S, O) -->
+          <polygon points="50,6 57,43 50,50" fill="#22D3EE" />
+          <polygon points="50,6 43,43 50,50" fill="#E2E8F0" fill-opacity="0.85" />
+          <polygon points="50,94 57,57 50,50" fill="#E2E8F0" fill-opacity="0.55" />
+          <polygon points="50,94 43,57 50,50" fill="#22D3EE" fill-opacity="0.55" />
+          <polygon points="94,50 57,43 50,50" fill="#E2E8F0" fill-opacity="0.7" />
+          <polygon points="94,50 57,57 50,50" fill="#22D3EE" fill-opacity="0.55" />
+          <polygon points="6,50 43,43 50,50" fill="#22D3EE" fill-opacity="0.55" />
+          <polygon points="6,50 43,57 50,50" fill="#E2E8F0" fill-opacity="0.7" />
+          <circle cx="50" cy="50" r="5" fill="#050C16" stroke="#22D3EE" stroke-width="2" />
+          <circle cx="50" cy="50" r="1.8" fill="#22D3EE" />
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">Mnemosine</span>
+          <span class="brand-sub">Abisal Tech</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" aria-label="Vistas principales">
+        <button class="nav-item active" data-view="hoy">
+          <span class="nav-icon" aria-hidden="true">◈</span>
+          <span>Hoy</span>
+        </button>
+        <button class="nav-item" data-view="arena">
+          <span class="nav-icon" aria-hidden="true">◎</span>
+          <span>Arena</span>
+        </button>
+        <button class="nav-item" data-view="biblioteca">
+          <span class="nav-icon" aria-hidden="true">▤</span>
+          <span>Biblioteca</span>
+          <span class="nav-badge cyan-badge" id="nav-atoms-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="mapa">
+          <span class="nav-icon" aria-hidden="true">❖</span>
+          <span>Mapa</span>
+        </button>
+        <button class="nav-item" data-view="entrada">
+          <span class="nav-icon" aria-hidden="true">＋</span>
+          <span>Entrada</span>
+          <span class="nav-badge hidden" id="nav-sug-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="sync-pill" id="btn-sync-sidebar" title="Sincronización PC ↔ iPhone">
+          <span class="sync-dot" id="sync-dot-sidebar"></span>
+          <span id="sync-label-sidebar">Sincronizar</span>
+        </button>
+        <div class="energy-mini">
+          <span class="muted-label">Estado hoy</span>
+          <div class="segmented small" role="group" aria-label="Estado de energía">
+            <button class="seg-btn active" data-energy="normal">Normal</button>
+            <button class="seg-btn" data-energy="cansado">Cansado</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+
+      <!-- ==================== VISTA 1: HOY ==================== -->
+      <section class="view active" id="view-hoy">
+        <!-- Filigrana geométrica Rosa de los Vientos (sutil y limpia, solo en Hoy) -->
+        <svg class="hoy-compass-watermark" viewBox="0 0 400 400" aria-hidden="true">
+          <circle cx="200" cy="200" r="185" fill="none" stroke="#22D3EE" stroke-width="0.9" stroke-opacity="0.35" />
+          <circle cx="200" cy="200" r="158" fill="none" stroke="#94A3B8" stroke-width="0.7" stroke-dasharray="3 6" stroke-opacity="0.4" />
+          <circle cx="200" cy="200" r="95" fill="none" stroke="#22D3EE" stroke-width="0.7" stroke-opacity="0.28" />
+          <line x1="200" y1="5" x2="200" y2="395" stroke="#22D3EE" stroke-width="0.7" stroke-opacity="0.25" />
+          <line x1="5" y1="200" x2="395" y2="200" stroke="#22D3EE" stroke-width="0.7" stroke-opacity="0.25" />
+          <line x1="62" y1="62" x2="338" y2="338" stroke="#94A3B8" stroke-width="0.6" stroke-opacity="0.22" />
+          <line x1="338" y1="62" x2="62" y2="338" stroke="#94A3B8" stroke-width="0.6" stroke-opacity="0.22" />
+          <polygon points="200,22 216,184 200,200 184,184" fill="none" stroke="#22D3EE" stroke-width="1.2" stroke-opacity="0.65" />
+          <polygon points="200,378 216,216 200,200 184,216" fill="none" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.45" />
+          <polygon points="378,200 216,184 200,200 216,216" fill="none" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.45" />
+          <polygon points="22,200 184,184 200,200 184,216" fill="none" stroke="#94A3B8" stroke-width="1" stroke-opacity="0.45" />
+          <polygon points="315,85 212,188 200,200 212,175" fill="none" stroke="#22D3EE" stroke-width="0.8" stroke-opacity="0.35" />
+          <polygon points="85,85 188,188 200,200 175,188" fill="none" stroke="#22D3EE" stroke-width="0.8" stroke-opacity="0.35" />
+          <polygon points="315,315 212,212 200,200 225,212" fill="none" stroke="#22D3EE" stroke-width="0.8" stroke-opacity="0.35" />
+          <polygon points="85,315 188,212 200,200 188,225" fill="none" stroke="#22D3EE" stroke-width="0.8" stroke-opacity="0.35" />
+          <text x="200" y="16" text-anchor="middle" fill="#22D3EE" font-size="11" font-family="monospace" opacity="0.7">N</text>
+          <text x="389" y="204" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace" opacity="0.55">E</text>
+          <text x="200" y="394" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace" opacity="0.55">S</text>
+          <text x="11" y="204" text-anchor="middle" fill="#94A3B8" font-size="10" font-family="monospace" opacity="0.55">O</text>
+        </svg>
+
+        <header class="view-header">
+          <div>
+            <h1>Sesión de hoy</h1>
+            <p class="subtitle" id="hoy-subtitle">Motor FSRS + lectura desacoplada de barcos</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="pill-btn subtle sync-header-btn" id="btn-sync-header" title="Sincronización automática PC ↔ iPhone">
+              <span class="sync-dot" id="sync-dot-header"></span>
+              <span id="sync-label-header">Sync</span>
+            </button>
+            <button class="pill-btn subtle" id="btn-open-inbox">
+              <span>Bandeja barcos</span>
+              <span class="mono-tag" id="hoy-inbox-count">0</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Recomendación inteligente del día -->
+        <div class="glass-card recommendation-bar hidden" id="hoy-recommendation"></div>
+
+        <!-- Barra de lanzamiento de sesión -->
+        <div class="glass-card session-launcher">
+          <div class="launcher-left">
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+              <span class="section-eyebrow" style="margin-bottom:0">Entrenar ahora</span>
+              <div class="segmented small" role="group" aria-label="Tipo de contenido a entrenar">
+                <button type="button" class="seg-btn active" data-type-filter="all">Todo</button>
+                <button type="button" class="seg-btn" data-type-filter="formula">Solo fórmulas</button>
+                <button type="button" class="seg-btn" data-type-filter="teoria">Solo teoría</button>
+              </div>
+            </div>
+            <div class="scope-selects-row">
+              <select class="select-input" id="hoy-subject-filter" aria-label="Asignatura a entrenar">
+                <option value="">Todas las asignaturas</option>
+              </select>
+              <select class="select-input" id="hoy-tema-filter" aria-label="Tema a entrenar">
+                <option value="">Todos los temas</option>
+              </select>
+            </div>
+            <div class="launch-buttons">
+              <button class="btn primary glow" data-start-session="5min">
+                <span class="mono">5 min</span>
+                <small>Microsesión</small>
+              </button>
+              <button class="btn secondary" data-start-session="15min">
+                <span class="mono">15 min</span>
+                <small>Bloque profundo</small>
+              </button>
+              <button class="btn secondary" data-start-session="examen">
+                <span>Examen</span>
+                <small>Discriminación</small>
+              </button>
+              <button class="btn ghost" data-start-session="recuperar">
+                <span>Recuperar</span>
+                <small>Prioridad sin deuda</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="kpi-strip">
+            <div class="kpi-box">
+              <span class="kpi-val mono aqua" id="kpi-retention">—</span>
+              <span class="kpi-lbl">Retención</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-val mono cyan" id="kpi-due">0</span>
+              <span class="kpi-lbl">Pendientes</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-val mono" id="kpi-days">0</span>
+              <span class="kpi-lbl">Días activos</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-val mono" id="kpi-atoms">0</span>
+              <span class="kpi-lbl">Átomos</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Asignaturas (desde barcos/Agenda.md + catálogo) -->
+        <div class="section-head">
+          <h2>Asignaturas</h2>
+          <span class="muted-label">Ordenadas por proximidad de examen</span>
+        </div>
+        <div class="subjects-grid" id="subjects-list"></div>
+      </section>
+
+      <!-- ==================== VISTA 2: ARENA DE PRÁCTICA ==================== -->
+      <section class="view" id="view-arena">
+        <div class="arena-top-bar">
+          <div class="progress-track">
+            <div class="progress-fill" id="arena-progress" style="width: 0%"></div>
+          </div>
+          <div class="arena-meta">
+            <span class="tag-pill" id="arena-context-tag">Listo para entrenar</span>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="mono muted-label" id="arena-timer">00:00</span>
+              <button class="pill-btn subtle hidden" id="btn-close-session" title="Salir de la sesión actual sin guardar el reto en curso">✕ Cerrar sesión</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Estado vacío / selector si entra directo sin sesión -->
+        <div class="arena-empty glass-card" id="arena-empty">
+          <h2>Arena de Práctica</h2>
+          <p class="subtitle">Elige asignatura, tema y formato de sesión (o sigue la recomendación de hoy).</p>
+          <div class="recommendation-bar inline-rec hidden" id="arena-recommendation"></div>
+          <div class="scope-selects-row centered">
+            <select class="select-input" id="arena-subject-filter" aria-label="Asignatura a entrenar">
+              <option value="">Todas las asignaturas</option>
+            </select>
+            <select class="select-input" id="arena-tema-filter" aria-label="Tema a entrenar">
+              <option value="">Todos los temas</option>
+            </select>
+          </div>
+          <div style="display:flex;justify-content:center;margin:10px 0 4px">
+            <div class="segmented small" role="group" aria-label="Tipo de contenido a entrenar">
+              <button type="button" class="seg-btn active" data-type-filter="all">Todo</button>
+              <button type="button" class="seg-btn" data-type-filter="formula">Solo fórmulas</button>
+              <button type="button" class="seg-btn" data-type-filter="teoria">Solo teoría</button>
+            </div>
+          </div>
+          <div class="launch-buttons centered">
+            <button class="btn primary glow" data-start-session="5min">Microsesión 5 min</button>
+            <button class="btn secondary" data-start-session="15min">Bloque 15 min</button>
+            <button class="btn secondary" data-start-session="examen">Modo Examen</button>
+          </div>
+        </div>
+
+        <!-- Tarjeta focal de reto activo (máximo silencio visual + marcas de precisión) -->
+        <div class="arena-stage hidden" id="arena-stage">
+          <div class="glass-card focus-card" id="focus-card">
+            <span class="corner tl" aria-hidden="true"></span>
+            <span class="corner tr" aria-hidden="true"></span>
+            <span class="corner bl" aria-hidden="true"></span>
+            <span class="corner br" aria-hidden="true"></span>
+
+            <div class="challenge-header">
+              <span class="mono-tag" id="challenge-type-badge">Fórmula</span>
+              <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                <span class="muted-label" id="challenge-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Título del átomo</span>
+                <button type="button" class="pill-btn subtle" id="btn-arena-quick-edit" title="Editar esta pregunta, solución o rúbrica sin cerrar la sesión" style="padding:3px 9px;font-size:11.5px;flex-shrink:0">✎ Editar</button>
+              </div>
+            </div>
+
+            <!-- Panel desplegable de edición rápida sin salir de la sesión -->
+            <div class="arena-quick-edit hidden" id="arena-quick-edit">
+              <div class="form-head" style="margin-bottom:8px">
+                <strong style="font-size:13px;color:var(--cyan)">Edición rápida en sesión</strong>
+                <button type="button" class="pill-btn subtle" id="btn-qe-cancel" style="padding:2px 8px;font-size:11.5px">✕ Cerrar</button>
+              </div>
+              <label class="field">
+                <span>Pregunta</span>
+                <input type="text" id="qe-pregunta" class="text-input" />
+              </label>
+              <label class="field">
+                <span>Solución oficial (LaTeX o viñetas)</span>
+                <textarea id="qe-contenido" class="text-input mono" rows="3"></textarea>
+              </label>
+              <label class="field">
+                <span>Ideas clave / Rúbrica conceptual (una por línea · vacío en fórmulas puras)</span>
+                <textarea id="qe-ideas" class="text-input" rows="3" placeholder="Una idea clave por línea alineada con la pregunta..."></textarea>
+              </label>
+              <label class="field">
+                <span>Cuidado en examen (opcional, una nota por línea)</span>
+                <textarea id="qe-trampas" class="text-input" rows="2"></textarea>
+              </label>
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+                <button type="button" class="btn secondary" id="btn-qe-full">Abrir en Entrada completa</button>
+                <button type="button" class="btn primary glow" id="btn-qe-save">Guardar y actualizar tarjeta</button>
+              </div>
+            </div>
+
+            <p class="challenge-prompt" id="challenge-prompt"></p>
+
+            <!-- Área interactiva según el modo de respuesta -->
+            <div class="response-area" id="response-area"></div>
+
+            <!-- Pista / Intuición plegable (Concreteness Fading) -->
+            <div class="hint-zone">
+              <button class="pill-btn indigo-outline" id="btn-toggle-hint">Pista / Intuición</button>
+              <div class="hint-box hidden" id="hint-box"></div>
+            </div>
+
+            <!-- Selector de los 4 modos de respuesta -->
+            <div class="mode-bar" role="tablist" aria-label="Modo de respuesta">
+              <button class="mode-btn active" data-mode="bloques">Bloques</button>
+              <button class="mode-btn" data-mode="papel">Papel</button>
+              <button class="mode-btn" data-mode="teclado">Escribir</button>
+              <button class="mode-btn" data-mode="voz">Voz</button>
+            </div>
+
+            <!-- Confianza previa + Confirmar (antes de revelar) -->
+            <div class="arena-actions-pre" id="arena-actions-pre">
+              <div class="confidence-group" role="group" aria-label="Confianza previa">
+                <button class="conf-btn" data-conf="seguro">Seguro <kbd>1</kbd></button>
+                <button class="conf-btn active" data-conf="dudo">Dudo <kbd>2</kbd></button>
+                <button class="conf-btn" data-conf="en_blanco">En blanco <kbd>3</kbd></button>
+              </div>
+              <button class="btn primary glow" id="btn-check-answer">Confirmar <kbd>Enter</kbd></button>
+            </div>
+
+            <!-- Panel de Feedback explicativo + Calificación FSRS (después de revelar) -->
+            <div class="feedback-panel hidden" id="feedback-panel">
+              <div class="feedback-banner" id="feedback-banner"></div>
+              <div class="eval-breakdown hidden" id="eval-breakdown"></div>
+              <div class="solution-card">
+                <div class="solution-card-head">
+                  <span class="solution-label">Solución oficial</span>
+                  <span class="muted-label" id="solution-source"></span>
+                </div>
+                <div class="solution-box" id="solution-box"></div>
+              </div>
+              <div class="traps-checklist hidden" id="traps-checklist"></div>
+              <div class="meta-notes" id="meta-notes"></div>
+
+              <div class="rating-row" id="rating-row">
+                <span class="muted-label">Califica tu recuperación real (FSRS):</span>
+                <div class="grade-buttons">
+                  <button class="grade-btn coral" data-grade="1">Otra vez <kbd>1</kbd></button>
+                  <button class="grade-btn indigo" data-grade="2">Difícil <kbd>2</kbd></button>
+                  <button class="grade-btn cyan" data-grade="3">Bien <kbd>3</kbd></button>
+                  <button class="grade-btn aqua" data-grade="4">Fácil <kbd>4</kbd></button>
+                </div>
+              </div>
+              <div class="post-grade-bar hidden" id="post-grade-bar">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                  <span class="mono muted-label" id="next-interval-info"></span>
+                  <button type="button" class="pill-btn subtle" id="btn-undo-grade" title="Revertir esta calificación FSRS y elegir otra">↩ Deshacer nota</button>
+                </div>
+                <button class="btn primary glow" id="btn-next-challenge">Siguiente reto <kbd>Enter</kbd></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resumen de fin de sesión + Wakeful Rest opcional -->
+        <div class="arena-complete glass-card hidden" id="arena-complete">
+          <h2>Sesión completada</h2>
+          <p class="subtitle" id="complete-summary"></p>
+          <div class="wakeful-box hidden" id="wakeful-box">
+            <div class="wakeful-info">
+              <strong>Descanso despierto recomendado (Wakeful Rest)</strong>
+              <p>Dejar 5 minutos sin pantallas ni nuevos estímulos ahora protege la consolidación hipocampal frente a interferencias.</p>
+            </div>
+            <div class="wakeful-controls">
+              <span class="mono wakeful-clock" id="wakeful-clock">05:00</span>
+              <button class="btn secondary" id="btn-start-wakeful">Iniciar pausa de 5 min</button>
+            </div>
+          </div>
+          <div class="launch-buttons centered">
+            <button class="btn primary glow" id="btn-back-hoy">Volver a Hoy</button>
+            <button class="btn secondary" data-start-session="5min">Otra microsesión</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VISTA 3: BIBLIOTECA (CONTENIDO ACTUAL) ==================== -->
+      <section class="view" id="view-biblioteca">
+        <header class="view-header">
+          <div>
+            <h1>Biblioteca</h1>
+            <p class="subtitle">Organizada por Asignatura y Tema · todo lo que tienes guardado dentro de Mnemosine</p>
+          </div>
+          <div class="header-actions">
+            <select class="select-input" id="bib-subject-filter" style="width:auto">
+              <option value="">Todas las asignaturas</option>
+            </select>
+            <select class="select-input" id="bib-tema-filter" style="width:auto">
+              <option value="">Todos los temas</option>
+            </select>
+            <button class="pill-btn subtle" id="btn-bib-leeches">Sanguijuelas</button>
+            <button class="pill-btn subtle" id="btn-clear-examples-bib">Limpiar ejemplos</button>
+            <a class="pill-btn subtle" href="/api/export?format=json" download>JSON</a>
+            <a class="pill-btn subtle" href="/api/export?format=csv" download>CSV</a>
+          </div>
+        </header>
+
+        <div class="glass-card list-view">
+          <div class="list-toolbar">
+            <input type="search" class="text-input" id="bib-search" placeholder="Buscar por título, fórmula, símbolo, asignatura o tema..." />
+            <button type="button" class="btn primary glow" id="btn-bib-new">+ Nuevo átomo</button>
+          </div>
+          <div class="bib-groups" id="bib-container"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VISTA 4: MAPA DE CONOCIMIENTO ==================== -->
+      <section class="view" id="view-mapa">
+        <header class="view-header">
+          <div>
+            <h1>Mapa de Conocimiento</h1>
+            <p class="subtitle">Dependencias de izquierda a derecha (Bases → Derivadas) · filtra por Tema para máxima claridad</p>
+          </div>
+          <div class="header-actions">
+            <select class="select-input" id="map-subject-filter" style="width:auto">
+              <option value="">Todas las asignaturas</option>
+            </select>
+            <select class="select-input" id="map-tema-filter" style="width:auto">
+              <option value="">Todos los temas</option>
+            </select>
+            <div class="segmented" role="group" aria-label="Modo de mapa">
+              <button class="seg-btn active" data-map-mode="grafo">Grafo</button>
+              <button class="seg-btn" data-map-mode="lista">Lista</button>
+            </div>
+            <button class="pill-btn subtle" id="btn-filter-leeches">Sanguijuelas</button>
+            <button class="pill-btn subtle" id="btn-map-help" title="Explicación breve del mapa">? Cómo leer</button>
+          </div>
+        </header>
+
+        <div class="glass-card map-help-box hidden" id="map-help-box">
+          <div>
+            <strong>¿En base a qué está construido este mapa?</strong><br>
+            • <strong>Flechas (izquierda → derecha):</strong> unen fórmulas o conceptos <em>base</em> (prerrequisitos) con las fórmulas <em>derivadas</em> que los usan (motor FIRe).<br>
+            • <strong>Color del anillo:</strong> indica la solidez real de ese átomo en tu memoria hoy según FSRS (<em>Aguamarina</em> = sólido, <em>Índigo</em> = en consolidación/nuevo, <em>Coral</em> = urgente o sanguijuela).
+          </div>
+          <button type="button" class="pill-btn subtle" id="btn-close-map-help">✕</button>
+        </div>
+
+        <div class="map-workspace" id="map-graph-wrap">
+          <div class="glass-card sonar-canvas-card">
+            <svg id="sonar-svg" viewBox="0 0 820 460" preserveAspectRatio="xMidYMid meet"></svg>
+            <div class="sonar-legend">
+              <span class="mono" style="color:var(--cyan)">Bases (izq.) → Derivadas (der.)</span>
+              <span><i class="dot aqua"></i> Sólido</span>
+              <span><i class="dot indigo"></i> En consolidación</span>
+              <span><i class="dot coral"></i> Urgente / Sanguijuela</span>
+            </div>
+          </div>
+
+          <aside class="glass-card inspector-card" id="node-inspector">
+            <div class="inspector-empty">
+              <span class="muted-label">Inspector técnico</span>
+              <p>Selecciona un nodo en el grafo sonar para ver su fórmula, estabilidad FSRS, dependencias y trampas.</p>
+            </div>
+          </aside>
+        </div>
+
+        <div class="glass-card list-view hidden" id="map-list-wrap">
+          <div class="list-toolbar">
+            <input type="search" class="text-input" id="list-search" placeholder="Buscar por título, fórmula, símbolo o tema..." />
+            <button class="pill-btn subtle" id="btn-clear-examples">Limpiar ejemplos iniciales</button>
+          </div>
+          <div class="atoms-table" id="atoms-list-container"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VISTA 4: ENTRADA RÁPIDA Y BANDEJA BARCOS ==================== -->
+      <section class="view" id="view-entrada">
+        <header class="view-header">
+          <div>
+            <h1>Entrada Rápida y Bandeja barcos</h1>
+            <p class="subtitle">Tú decides siempre qué entra y cuándo · añade en 20 s, importa un paquete JSON o valida propuestas</p>
+          </div>
+          <div class="header-actions">
+            <input type="file" id="import-json-file" accept=".json,application/json" class="hidden" />
+            <button type="button" class="pill-btn" id="btn-import-json">↑ Importar paquete (.json)</button>
+          </div>
+        </header>
+
+        <div class="import-box hidden" id="import-preview-box" style="margin-bottom:16px">
+          <div class="form-head">
+            <strong id="import-preview-title">Paquete listo para importar</strong>
+            <button type="button" class="pill-btn subtle" id="btn-cancel-import">✕ Cancelar</button>
+          </div>
+          <div class="import-preview-list" id="import-preview-list"></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px">
+            <button type="button" class="btn primary glow" id="btn-confirm-import">Confirmar importación</button>
+          </div>
+        </div>
+
+        <div class="entrada-grid">
+          <!-- Formulario Nuevo / Editar Átomo -->
+          <form class="glass-card atom-form" id="atom-form">
+            <div class="form-head">
+              <h2 id="form-heading">Nuevo Átomo</h2>
+              <button type="button" class="pill-btn subtle hidden" id="btn-cancel-edit">Cancelar edición</button>
+            </div>
+
+            <input type="hidden" id="f-id" />
+            <input type="hidden" id="f-suggestion-id" />
+
+            <div class="segmented" role="group" aria-label="Tipo de átomo">
+              <button type="button" class="seg-btn active" data-atom-type="formula">Fórmula</button>
+              <button type="button" class="seg-btn" data-atom-type="concepto">Concepto</button>
+              <button type="button" class="seg-btn" data-atom-type="estructura">Estructura</button>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Asignatura</span>
+                <input type="text" id="f-asignatura" class="text-input" list="asignaturas-datalist" placeholder="Ej. Hidrostática y Estabilidad" required />
+                <datalist id="asignaturas-datalist"></datalist>
+              </label>
+              <label class="field">
+                <span>Tema</span>
+                <input type="text" id="f-tema" class="text-input" list="temas-datalist" placeholder="Ej. Tema 2 · Estabilidad Inicial" />
+                <datalist id="temas-datalist"></datalist>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label class="field">
+                <span>Título</span>
+                <input type="text" id="f-titulo" class="text-input" placeholder="Ej. Momento unitario de asiento" required />
+              </label>
+              <label class="field">
+                <span>Símbolo corto (para el grafo)</span>
+                <input type="text" id="f-simbolo" class="text-input mono" placeholder="Ej. MTC, BM_L, Re" />
+              </label>
+            </div>
+
+            <!-- Captura rápida Ctrl+V + oclusión visual (0 tokens, 0 LaTeX) -->
+            <div class="field">
+              <span>Captura rápida de fórmula o esquema (opcional · <kbd>Win+Shift+S</kbd> → <kbd>Ctrl+V</kbd>)</span>
+              <input type="file" id="f-image-file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+              <div class="paste-zone" id="paste-zone">
+                Pega una captura aquí con <strong>Ctrl + V</strong> o haz clic para elegir una imagen (sin escribir LaTeX)
+              </div>
+              <div class="occlusion-editor hidden" id="occlusion-editor">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="muted-label">Arrastra sobre la imagen para tapar zonas (oclusión visual): <strong class="cyan" id="occ-count">0</strong> tapa(s)</span>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="pill-btn subtle" id="btn-undo-occ">Deshacer tapa</button>
+                    <button type="button" class="pill-btn subtle" style="color:var(--coral)" id="btn-clear-img">Quitar imagen</button>
+                  </div>
+                </div>
+                <div class="occlusion-stage" id="occlusion-stage">
+                  <img id="occlusion-img" alt="Captura de fórmula" />
+                  <div id="occlusion-overlay"></div>
+                </div>
+              </div>
+            </div>
+
+            <label class="field">
+              <span>Fórmula (LaTeX / símbolos) o Definición clave <small>(opcional si pegas captura)</small></span>
+              <textarea id="f-contenido" class="text-input mono" rows="3" placeholder="Ej. MTC = \frac{\gamma \cdot I_L}{100 \cdot L_{pp}}"></textarea>
+            </label>
+
+            <details class="symbol-details" style="margin-bottom:8px">
+              <summary>+ Insertar símbolos técnicos (Σ, ∇, Δ, γ, ⊗, θ, ∂, →…)</summary>
+              <div class="symbol-palette" id="f-sym-palette"></div>
+            </details>
+
+            <div class="live-preview-box">
+              <span class="muted-label">Previsualización KaTeX</span>
+              <div class="live-preview-render" id="f-preview">—</div>
+            </div>
+
+            <label class="field">
+              <span>Intuición breve (1 frase)</span>
+              <input type="text" id="f-intuicion" class="text-input" placeholder="Por qué tiene esta forma o qué significa físicamente" />
+            </label>
+
+            <details class="advanced-fields">
+              <summary>+ Bloques clicables, trampas, unidades, casos límite y prerrequisitos (opcional)</summary>
+              <div class="advanced-body">
+                <label class="field">
+                  <span>Pregunta personalizada (opcional)</span>
+                  <input type="text" id="f-pregunta" class="text-input" placeholder="Ej. ¿Qué fórmula da el momento para variar 1 cm el asiento?" />
+                </label>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Bloques de fórmula (separados por coma)</span>
+                    <input type="text" id="f-bloques" class="text-input mono" placeholder="\gamma, \cdot, I_L, /, 100, \cdot, L_{pp}" />
+                  </label>
+                  <label class="field">
+                    <span>Distractores para huecos (opcional, por coma)</span>
+                    <input type="text" id="f-distractores" class="text-input mono" placeholder="\nabla, I_t, 10" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Ideas clave / Rúbrica conceptual (una por línea · para evaluar Conceptos/Estructuras con coherencia)</span>
+                  <textarea id="f-ideas" class="text-input" rows="3" placeholder="Ej. Por qué I_t lleva 1/3: en escora la tira va de 0 a y y se integra r² dr&#10;Por qué I es de A_f: al inclinar solo actúan las dos cuñas en la flotación"></textarea>
+                </label>
+                <label class="field">
+                  <span>Cuidado en examen / Trampas (una por línea)</span>
+                  <textarea id="f-trampas" class="text-input" rows="3" placeholder="Lleva 100 abajo porque es por 1 cm&#10;No confundir I_L con I_t"></textarea>
+                </label>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Unidades</span>
+                    <input type="text" id="f-unidades" class="text-input mono" placeholder="Ej. t·m / cm" />
+                  </label>
+                  <label class="field">
+                    <span>Prerrequisitos (IDs separados por coma)</span>
+                    <input type="text" id="f-prerrequisitos" class="text-input mono" placeholder="Ej. atom_il_steiner, atom_bml" />
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Condiciones de validez</span>
+                  <input type="text" id="f-validez" class="text-input" placeholder="Ej. Pequeños ángulos de inclinación" />
+                </label>
+                <label class="field">
+                  <span>Casos límite / análisis físico</span>
+                  <input type="text" id="f-limites" class="text-input" placeholder="Ej. Si ⊗F = 0 entonces I_L = I_⊗" />
+                </label>
+                <label class="field">
+                  <span>Mnemotecnia (opcional)</span>
+                  <input type="text" id="f-mnemotecnia" class="text-input" placeholder="Regla rápida o imagen mental" />
+                </label>
+              </div>
+            </details>
+
+            <div class="form-footer">
+              <span class="status-msg" id="form-status"></span>
+              <button type="submit" class="btn primary glow" id="btn-save-atom">Guardar en Mnemosine</button>
+            </div>
+          </form>
+
+          <!-- Bandeja opcional de sugerencias desde barcos (por Tema y con casillas) -->
+          <aside class="glass-card inbox-panel">
+            <div class="form-head">
+              <div>
+                <h2>Sugerencias de barcos</h2>
+                <span class="muted-label">Lectura local (0 tokens) de resúmenes .md, olvidables, diario y memo</span>
+              </div>
+              <button type="button" class="pill-btn subtle" id="btn-reset-suggestions" title="Mostrar de nuevo sugerencias descartadas">Restaurar</button>
+            </div>
+            <div class="inbox-filters">
+              <select class="select-input" id="sug-subject-filter">
+                <option value="">Todas las asignaturas</option>
+              </select>
+              <select class="select-input" id="sug-tema-filter">
+                <option value="">Todos los temas</option>
+              </select>
+            </div>
+            <div class="inbox-batch-bar">
+              <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer">
+                <input type="checkbox" id="sug-select-all" />
+                <span>Seleccionar visibles</span>
+              </label>
+              <button type="button" class="pill-btn" style="border-color:rgba(34,211,238,0.55);color:var(--cyan)" id="btn-batch-add-sug">
+                + Añadir seleccionadas (<span id="sug-selected-count">0</span>)
+              </button>
+            </div>
+            <div class="suggestions-list" id="suggestions-list"></div>
+          </aside>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Modal de Sincronización PC <-> iPhone -->
+  <div class="sync-modal-backdrop hidden" id="sync-modal" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="glass-card sync-modal">
+      <div class="form-head">
+        <div>
+          <h2 id="sync-modal-title" style="font-size:18px">Sincronización PC ↔ iPhone</h2>
+          <span class="muted-label" id="sync-modal-mode">Modo local</span>
+        </div>
+        <button type="button" class="pill-btn subtle" id="btn-close-sync-modal">✕ Cerrar</button>
+      </div>
+
+      <div class="sync-status-card" id="sync-status-card">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="sync-dot" id="sync-dot-modal"></span>
+          <strong id="sync-status-text">Sin configurar</strong>
+        </div>
+        <span class="muted-label mono" id="sync-last-time">—</span>
+      </div>
+      <p class="sync-error-msg hidden" id="sync-error-msg"></p>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn primary glow" id="btn-sync-now" style="flex:1">↻ Sincronizar ahora</button>
+      </div>
+
+      <form id="sync-config-form" class="sync-form">
+        <label class="field">
+          <span>Token personal de GitHub (solo permiso <code>gist</code>)</span>
+          <input type="password" id="sync-token-input" class="text-input mono" placeholder="ghp_... o github_pat_..." autocomplete="off" />
+        </label>
+        <label class="field">
+          <span>Gist ID privado <small>(déjalo vacío la 1.ª vez en el PC para crearlo automáticamente)</small></span>
+          <input type="text" id="sync-gist-input" class="text-input mono" placeholder="Se rellena automáticamente al guardar" autocomplete="off" />
+        </label>
+        <label class="field" id="sync-pwa-url-wrap">
+          <span>URL HTTPS de tu app iPhone (GitHub Pages · opcional para generar enlace rápido)</span>
+          <input type="url" id="sync-pwa-url-input" class="text-input mono" placeholder="https://tu-usuario.github.io/mnemosine/" autocomplete="off" />
+        </label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="btn secondary" id="btn-save-sync-cfg" style="flex:1">Guardar y conectar</button>
+          <button type="button" class="btn ghost hidden" id="btn-copy-iphone-link">📋 Copiar enlace rápido iPhone</button>
+        </div>
+      </form>
+
+      <div class="sync-backup-row">
+        <span class="muted-label">Copia de seguridad manual (catálogo + progreso FSRS)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+          <button type="button" class="pill-btn subtle" id="btn-backup-export">↓ Descargar copia (.json)</button>
+          <input type="file" id="backup-restore-file" accept=".json,application/json" class="hidden" />
+          <button type="button" class="pill-btn subtle" id="btn-backup-import">↑ Restaurar / fusionar (.json)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./fsrs.js"></script>
+  <script src="./offline_store.js"></script>
+  <script src="./cloud_sync.js"></script>
+  <script src="./evaluator.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
